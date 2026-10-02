@@ -59,17 +59,6 @@ curl -4 ...
 ```
 
 Looks like a flaky network; is not.
-
-### Link drops are ISP-side
-
-The host drops off the network intermittently during long remote sessions
-(ARP INCOMPLETE, not SSH refused). **This is a property of the internet
-connection, not of the iMac.** Do not debug it as a hardware or driver fault.
-
-It is worth knowing only because it changes how remote work fails: `No route to
-host` mid-command looks like a script bug rather than a lost link. Every script
-in this repo uses retry loops and short timeouts to tolerate it.
-
 ### Mesa packaging differs from expectation
 
 `rpm -q mesa` reports "not installed" on a working OpenGL system. Mesa is split

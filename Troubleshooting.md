@@ -14,24 +14,6 @@ cat /sys/module/amdgpu/parameters/tiled_stitch    # want 1
 ## A gap or jump at the vertical midline
 
 See **[The seam](The-seam)** — full diagnostic tree.
-
-## SSH dies mid-command: "No route to host"
-
-**This is the ISP connection, not the machine and not the script.** Not a
-hardware or driver fault — do not debug it as one.
-
-`No route to host` with ARP `INCOMPLETE` means the link dropped: the machine is
-unreachable at layer 2, having vanished rather than refused SSH.
-
-When a long remote command dies unexpectedly, check reachability first:
-
-```bash
-ping -c2 -W3 <host>
-```
-
-Every script in this repo uses retry loops, short timeouts and background
-execution with polling to tolerate this.
-
 ## Download produces a 0-byte file
 
 `archive.apache.org` resolves **only** to IPv6 and this machine has no IPv6
