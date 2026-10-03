@@ -129,9 +129,36 @@ whole transaction**: requesting a non-existent `libsqlite3-devel` alongside
 obvious link between the request and the failure. Install dependencies
 individually when unsure.
 
-## Audio is distorted at every volume
+## Front speakers are silent
 
-See **[Audio](Audio)** — root cause identified, fix not yet applied.
+**The known open problem.** Rear pair works, front pair is silent, and no mixer
+setting changes it. The cause is the codec driver, not the audio graph.
+
+Check which driver is actually loaded:
+
+```bash
+modinfo -n snd_hda_codec_cs8409
+# want .../updates/ext01/...  — NOT the in-tree module, and never DKMS
+dmesg | grep -A4 'autoconfig for CS8409'
+```
+
+If it resolves to the in-tree module, or `dmesg` shows `Cirrus Logic Generic`,
+the patched path is not active. See **[Audio](Audio)** for the build traps —
+in particular, a module from a mismatched tree fails with `disagrees about
+version of symbol module_layout` even when vermagic matches.
+
+## No network after a reboot
+
+A boot can stall inside the initramfs, before NetworkManager, leaving no IP and
+no way in. Suspected trigger is the Plymouth boot entry.
+
+See **Recovery** in **[Getting started](Getting-started)**.
+
+## Screen shows a full-brightness error for hours
+
+The 5K panel intermittently fails to initialise on boot. It is not fatal — a
+power cycle fixes it. This is separate from Plymouth and predates it. Hours of
+static content will not damage the panel.
 
 ## Speakers vanish after an iGPU change
 

@@ -1,109 +1,83 @@
 # Audio
 
-**Status: one open problem.** The chain is configured, but the result sounds
-wrong. The root cause is now identified; the fix is not yet applied.
+**Status: BROKEN. No working fix is known.**
 
-## The open problem
+Rear pair works. Front pair is silent. Nothing in PipeWire, WirePlumber or ALSA
+changes this.
 
-**Symptom:** distorted and compressed at *every* volume level. Loud at 15%.
-Below 15% there is no sound at all.
+> The earlier version of this page blamed gain staging and a missing lookahead
+> limiter. **That diagnosis was wrong** — it was a red herring. The problem is
+> the codec driver, not the audio graph. The PipeWire chain is not the cause;
+> do not spend time there.
 
-**Why that combination is informative:** distortion constant across levels is
-**not** clipping. Clipping scales with volume. Constant distortion plus a hard
-low-volume cutoff points at a **limiter/compressor or a codec effect**, not at
-headroom.
+## What we know
 
-## Most likely cause: a boosted low shelf with no limiter
+| Observation | Meaning |
+|---|---|
+| Rear pair audible, front pair silent | one amplifier channel undriven |
+| `line_outs=2 (0x24/0x25) type:speaker`, `speaker_outs=0` | naming artifact, **not** proof of dead hardware |
+| `hp_outs=1` | headphone path present |
+| A 4-channel sink appears (`Built-in Audio Analog Surround 4.0`) | the format the codec wants is reachable |
+| Codec wants 4 channels, 44.1 kHz, S24_3LE | per the driver documentation |
 
-The sibling project
-[ahmadtv/omarchy-imac18-3](https://github.com/ahmadtv/omarchy-imac18-3)
-documents this exact failure on the iMac18,3, and its analysis fits precisely:
+## The codec driver problem
 
-> "The CS8409/CS42L83 codec applies no DSP on Linux, so this supplies the voicing
-> macOS does in software: lift the low end the small sealed cabinets cannot
-> produce... The limiter replaces a hard clamp used earlier. With a **+7 dB low
-> shelf**, bass transients on a loud master **exceed full scale**, and a clamp
-> resolves that by **clipping** them. The limiter resolves it by **lookahead gain
-> reduction** instead, which is the same protection without the distortion."
+This machine is an **iMac19,1 / A2115**. The driver everyone recommends,
+[jackdanyell/imac18-3-cs8409-linux-audio](https://github.com/jackdanyell/imac18-3-cs8409-linux-audio),
+is written for the **iMac18,3** and its installer refuses any other model by
+design. It has still never produced working front speakers here.
 
-So the chain almost certainly does what macOS does — a **low-shelf boost** — and
-with no limiter after it, boosted bass transients **clip**. Combined with raising
-the ALSA `Master` to 100%, that produces exactly what is heard: loud and squashed
-at every level.
+### Why DKMS fails and manual installs work
 
-Their fix is an **LSP lookahead limiter** as the final node, with **input gain at
-unity**. Their cautions, worth carrying over:
+Its own issue tracker has two contradictory results, and the difference is the
+whole story:
 
-- Do **not** raise the limiter threshold to reduce distortion — trim `g_in`
-  instead, or the bass audibly pumps.
-- Wire it **stereo, with channels explicitly routed**. A mono graph limits each
-  side independently and **shifts the stereo image** on bass transients.
-- It needs `lsp-plugins-lv2`.
-- The codec exposes speakers and headphones as **two ports on one sink**, not
-  separate sinks, so a pinned output affects both.
+| Report | Install method | Result |
+|---|---|---|
+| issue #2 | by hand into `/lib/modules/<k>/updates/ext01/` | **internal speakers worked** |
+| issue #3 | via **DKMS** | no PCM device at all; silent |
 
-## Diagnose it yourself
+`updates/ext01` sorts **before** `updates/dkms`, so a module placed there wins
+the codec bind. **DKMS cannot express that ordering**, which is why it fails.
+Build and install into `ext01` instead — that is what
+`scripts/imac-audio-module` does.
 
-Isolate which layer is at fault:
+### Two build traps
 
-```bash
-# 1. raw path, bypasses PipeWire entirely
-speaker-test -D hw:0,0 -c2 -t sine -f 440 -l1
+**1. The Apple code compiles out silently.** `APPLE_CODECS` and
+`APPLE_PINSENSE_FIXUP` gate the amplifier and pin handling. Without them the
+module builds, loads, and contains no Apple support. Put them in the cirrus
+`Makefile` (`ccflags-y`) — **not** `KCFLAGS`, which dirties the whole tree and
+forces a full kernel rebuild.
+
+**2. A mismatched tree produces a module that will not load at all:**
+
+```
+snd_hda_codec_cs8409: disagrees about version of symbol module_layout
 ```
 
-- **Clean raw** → the fault is in the PipeWire chain
-- **Distorted raw** → codec/amp/driver, and the chain is innocent
+`vermagic` **matches**, so a vermagic check does not catch this. The real
+discriminator is the `module_layout` CRC:
 
-Then:
+| Tree | `module_layout` CRC |
+|---|---|
+| `/usr/src/linux-7.2.2-1-obj/x86_64/default` (correct) | `0xbb7f52aa` |
+| self-fetched `linux-7.2.2` source (wrong `.config`) | `0x60b44b0b` |
+
+Always build against `/lib/modules/$(uname -r)/build`.
+
+## Verifying state
 
 ```bash
-# 2. ALSA-side effects, particularly on the CS8409
-amixer -c0 contents | grep -iE "limiter|comp|boost|loudness|smart|effect|dsp"
+modinfo -n snd_hda_codec_cs8409
+# want: .../updates/ext01/snd-hda-codec-cs8409.ko
 
-# 3. any compressor/limiter/volume-ramp node in the chain?
-grep -oiE "name = [a-z0-9_]+" \
-  ~/.config/pipewire/pipewire.conf.d/90-imac-speakers.conf | sort -u
+dmesg | grep -A4 'autoconfig for CS8409'
+# want: "Primary patch_cs8409 NOT FOUND trying APPLE"
+#       and a PCM named CS8409/CS42L83 Analog
 ```
 
-## The chain
+If you see `Cirrus Logic Generic` in `/proc/asound/card0/codec#0`, the codec
+has fallen back to the generic driver and the patched path is not active.
 
-`~/.config/pipewire/pipewire.conf.d/90-imac-speakers.conf` — 83 filter nodes,
-backed up as `90-imac-speakers.conf.bak-20261001-192120`.
-
-All six linear stages (`prel`, `prer`, `gtwl`, `gtwr`, `gwol`, `gwor`) are at
-unity gain.
-
-> ### Do not run `generate-filter-chain.py`
-> The authoritative generator still emits the old **attenuated** values and will
-> silently revert the unity-gain fix. Update the generator before running it.
-
-## An earlier misdiagnosis, recorded
-
-The original symptom was near-silence. That was read as broken routing and
-"fixed" by removing all attenuation and raising ALSA `Master` from 3% to 100%.
-
-**That was the wrong call.** The quietness was simply extreme attenuation
-(~55 dB), not a fault. The correct fix was unity gain *plus* a sensible output
-level with headroom protection — and the level was never established, which is
-probably the actual remaining problem.
-
-## The CS8409 codec
-
-The audio codec is a Cirrus Logic CS8409. The kernel driver cannot drive it
-usefully out of the box, and a working driver exists as a **DKMS module**:
-
-- [jackdanyell/imac18-3-cs8409-linux-audio](https://github.com/jackdanyell/imac18-3-cs8409-linux-audio)
-  — upstream
-- [MarkPronkin's multi-distro fork](https://github.com/MarkPronkin/imac5k-universal-linux-patcher)
-  — cross-distro
-
-Because it is DKMS, it rebuilds on kernel updates. **Whether this machine's
-module is DKMS-managed or a loose `.ko` has not been confirmed** — if it is
-loose, a kernel update would silently lose the audio fix, because a new
-`/usr/lib/modules/<version>/` directory would not be populated.
-
-> Watch out: **once the hidden Intel iGPU becomes visible, `snd_hda_intel` waits
-> on i915 forever and the speakers and microphones vanish.** See
-> [iGPU and colour](iGPU-and-colour).
-
-Related: [Troubleshooting](Troubleshooting), [Hardware facts](Hardware-facts)
+The external **Behringer UMC204HD** works and is unaffected by any of this.

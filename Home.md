@@ -16,7 +16,7 @@ with the **stock** graphics driver.
 | **[The seam](The-seam)** | Diagnosing and fixing a gap or jump at the midline. |
 | **[Hardware facts](Hardware-facts)** | What the machine is, and its quirks. |
 | **[Distro support](Distro-support)** | What works on which distro. Read before porting. |
-| **[Audio](Audio)** | The CS8409 codec and the speaker chain. One open problem. |
+| **[Audio](Audio)** | The CS8409 codec and the speaker chain. **Broken; no fix known.** |
 | **[iGPU and colour](iGPU-and-colour)** | The hidden Intel HD 630 and P3 wide-gamut. |
 | **[Troubleshooting](Troubleshooting)** | Failure modes worth knowing about. |
 
@@ -76,10 +76,19 @@ with hand-tuned hardware support. Most of what is here is portable; see
 
 Stated plainly rather than left to be discovered:
 
-- **Audio is distorted and compressed at every volume level.** Root cause
-  identified (a boosted low shelf with no limiter) but not yet fixed. See [Audio](Audio).
+- **Audio is broken.** The rear pair works, the front pair is silent, and no
+  mixer setting changes it. The recommended codec driver targets the iMac18,3;
+  this machine is an iMac19,1. No fix is known. See [Audio](Audio).
+- **GPU OpenCL is absent.** The workaround that briefly worked broke the
+  graphical login and has been reverted. DaVinci Resolve will not run.
+- **Plymouth has never rendered** and is now suspected of hanging the boot
+  before the network comes up. On an unattended machine that means physical
+  access to recover, so it must not be the default boot entry. See
+  [Getting started](Getting-started).
 - **The hidden Intel iGPU and P3 colour are unaudited.** See [iGPU and colour](iGPU-and-colour).
-- **Plymouth has never rendered** on the tiled panel. Configured but unverified.
+- **The 5K panel sometimes fails to initialise on boot** and shows a
+  full-brightness error for hours. A power cycle fixes it. This is separate
+  from Plymouth and predates it.
 
 ## Credits
 

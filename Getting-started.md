@@ -95,6 +95,58 @@ ls /sys/module/amdgpu/parameters/ | grep -iE 'stitch|tile'
 Newer amdgpu versions have reworked or dropped `tiled_stitch`. The full decision
 tree is in [The seam](The-seam).
 
+## If the machine does not come back
+
+**This machine is often unattended. Read this before changing the default boot
+entry.**
+
+A boot can stall **inside the initramfs**, before the network comes up. When
+that happens there is no IP address, no Tailscale presence, and no way in —
+recovery needs physical access.
+
+Suspected trigger: the Plymouth entry (`5k-stackc-plymouth.conf`), which uses
+`initrd-stackC-ply` with `rd.plymouth=1`. Plymouth has never once rendered on
+this panel. On 2026-10-03 a reboot through that entry never returned.
+
+Separately, and predating any Plymouth work, **the 5K panel sometimes fails to
+initialise on boot** and shows a full-brightness error message for hours. A
+power cycle fixes it.
+
+### Recovery
+
+1. Force off — hold the power button about 10 seconds.
+2. Power on and immediately press `Esc` (the menu has a 15s timeout).
+3. Choose the fallback entry, **not** the default:
+   ```
+   openSUSE Tumbleweed-Slowroll 20260901 (safe fallback, no Plymouth)
+   ```
+   Same kernel, plain `initrd-stackC`, no `rd.plymouth=1`.
+4. It should return to the network.
+
+If it boots the Plymouth default and hangs again, force-cycle and pick the
+fallback rather than retrying the default.
+
+### Prevent a repeat
+
+```bash
+# point the default at the safe fallback, not the Plymouth entry
+sudo sed -i 's/^default .*/default opensuse-slowroll-<version>-1.conf/' \
+  /boot/efi/loader/loader.conf
+```
+
+Keep a known-good entry as the default. Never make the Plymouth entry the
+default on a machine you cannot reach.
+
+## Keeping the machine awake and reachable
+
+An unattended machine that suspends is gone until someone touches it. On this
+machine that protection is configured at four levels — `keepawake.service`
+(enabled at boot), a blocking `sleep:idle` inhibitor, masked
+`sleep`/`suspend`/`hibernate` targets, and `IdleAction=ignore` in
+`/etc/systemd/sleep.conf`.
+
+Nothing software survives a **power cut**; that still needs the power button.
+
 ## Optional extras on this machine
 
 Neither is required for a working 5K desktop, and neither is a prerequisite:
@@ -111,7 +163,7 @@ Updates can overwrite local configuration, and some of it fails **silently** —
 most importantly the GPU OpenCL driver, which lives at a hashed path that changes
 when its containing runtime updates.
 
-The repository ships two scripts:
+The repository ships three scripts:
 
 ```bash
 # see what is broken, change nothing
@@ -119,9 +171,26 @@ sudo scripts/imac-reapply --check
 
 # re-establish every local customisation
 sudo scripts/imac-reapply
+
+# is the patched audio codec present for this kernel?
+sudo scripts/imac-audio-module --check
 ```
 
 Run `--check` after updates.
+
+### The audio codec must be rebuilt per kernel
+
+`imac-update` does this for you as step 4b, but the rule matters on its own:
+the patched CS8409 codec lives in `updates/ext01` and is **per-kernel**. Boot a
+kernel it was not built for and you get the stock codec and silent speakers.
+
+```bash
+sudo scripts/imac-audio-module --kernel "$(ls -1 /lib/modules | sort -V | tail -1)"
+```
+
+It builds against `/lib/modules/<kernel>/build` and refuses to install a module
+whose vermagic does not match. Never use DKMS for this codec — see
+[Audio](Audio).
 
 Next: **[The seam](The-seam)** if anything looks wrong, or
 **[Hardware facts](Hardware-facts)** for what else to know about this machine.
