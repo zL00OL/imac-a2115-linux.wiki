@@ -178,6 +178,12 @@ sudo scripts/imac-audio-module --check
 
 Run `--check` after updates.
 
+### Audio first
+
+Before anything else after a recovery, run `sudo ~/bin/imac-audio-fix --dry-run`
+and read it. See **[Audio](Audio)** and the
+**[runbook](Runbook-recovery-and-audio-fix)**.
+
 ### The audio codec must be rebuilt per kernel
 
 `imac-update` does this for you as step 4b, but the rule matters on its own:

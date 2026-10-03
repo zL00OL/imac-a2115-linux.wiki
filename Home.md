@@ -16,7 +16,7 @@ with the **stock** graphics driver.
 | **[The seam](The-seam)** | Diagnosing and fixing a gap or jump at the midline. |
 | **[Hardware facts](Hardware-facts)** | What the machine is, and its quirks. |
 | **[Distro support](Distro-support)** | What works on which distro. Read before porting. |
-| **[Audio](Audio)** | The CS8409 codec and the speaker chain. **Broken; no fix known.** |
+| **[Audio](Audio)** | The CS8409 codec and the speaker chain. **Fix found, not yet verified.** |
 | **[iGPU and colour](iGPU-and-colour)** | The hidden Intel HD 630 and P3 wide-gamut. |
 | **[Troubleshooting](Troubleshooting)** | Failure modes worth knowing about. |
 
@@ -72,13 +72,21 @@ landing, and snapper rollback is available — the right upstream for a machine
 with hand-tuned hardware support. Most of what is here is portable; see
 [Distro support](Distro-support).
 
+## Start here if something is wrong
+
+**[Runbook: recovering the machine and applying the audio fix](Runbook-recovery-and-audio-fix)** —
+physical recovery from a hung boot, then the audio fix, then verification.
+
 ## Known gaps
 
 Stated plainly rather than left to be discovered:
 
-- **Audio is broken.** The rear pair works, the front pair is silent, and no
-  mixer setting changes it. The recommended codec driver targets the iMac18,3;
-  this machine is an iMac19,1. No fix is known. See [Audio](Audio).
+- **Audio: root cause found, fix prepared, not yet verified.** Rear pair works,
+  front pair silent. Two documented causes on this exact model: HDA runtime
+  power management suspends the controller that powers the CS8409's I2C bridge
+  so the amplifiers are never programmed, and the codec's middle TDM slots are
+  corrupted so only 2 of 4 channels play. Run `sudo ~/bin/imac-audio-fix`.
+  See [Audio](Audio).
 - **GPU OpenCL is absent.** The workaround that briefly worked broke the
   graphical login and has been reverted. DaVinci Resolve will not run.
 - **Plymouth has never rendered** and is now suspected of hanging the boot
