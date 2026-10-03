@@ -180,3 +180,52 @@ A repository of known-good boot files exists at
 `~/5k-stackC-backup/boot-20261001-191733/`.
 
 Related: [The seam](The-seam), [Audio](Audio), [Hardware facts](Hardware-facts)
+## DaVinci Resolve: "could not find any OpenCL capable GPUs"
+
+Rusticl **does not advertise OpenCL for any GPU driver by default** — the
+upstream default is deliberately empty while the driver matures. So even a
+correctly installed rusticl leaves Resolve reporting no GPU, with no error.
+
+```bash
+RUSTICL_ENABLE=radeonsi clinfo          # the device should appear
+```
+
+The variable must be set **for the Resolve process**, so it belongs in the
+launcher, not in `/etc/environment`:
+
+```bash
+export RUSTICL_ENABLE=radeonsi
+exec /opt/resolve/bin/resolve "$@"
+```
+
+This matters here because the earlier fix for this problem — putting the
+Flatpak runtime on the **global** linker path — broke the graphical login. An
+environment variable is process-scoped and cannot do that.
+
+Rusticl support in Resolve landed upstream in Mesa MR 21305 (commit
+`0a072bb3`), so Mesa ~24.0 or newer qualifies. `radeonsi` is correct for the
+Radeon Pro 580 (polaris10).
+
+> Arch warns that pre-Vega GPUs can crash Resolve with `opencl-amd` plus Mesa.
+> That is about ROCm, not rusticl — and rusticl has reported this machine's
+> Radeon Pro 580 as 28 compute units and OpenCL 3.1.
+
+`reference/resolve-200` in the repository carries this variable.
+
+## KWallet asks for a password right after login
+
+Usually **not a PAM problem**. `pam_kwallet6` shipping `pam_kwallet5.so` is
+expected packaging, not a version mismatch.
+
+KWallet prompts at login when an application that needs a stored password
+**autostarts** — it is asking to unlock the wallet for that app. Find the
+culprit rather than editing PAM:
+
+```bash
+# what autostarts?
+ls ~/.config/autostart/ 2>/dev/null
+systemctl --user list-units --type=service | grep -iE "akonadi|kwallet|mail"
+```
+
+Akonadi mail components are a common cause: they start on login and immediately
+want a stored mail password.
