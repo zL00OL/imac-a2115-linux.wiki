@@ -81,18 +81,25 @@ physical recovery from a hung boot, then the audio fix, then verification.
 
 Stated plainly rather than left to be discovered:
 
-- **Audio: root cause found, fix prepared, not yet verified.** Rear pair works,
-  front pair silent. Two documented causes on this exact model: HDA runtime
-  power management suspends the controller that powers the CS8409's I2C bridge
-  so the amplifiers are never programmed, and the codec's middle TDM slots are
-  corrupted so only 2 of 4 channels play. Run `sudo ~/bin/imac-audio-fix`.
-  See [Audio](Audio).
-- **GPU OpenCL is absent.** The workaround that briefly worked broke the
-  graphical login and has been reverted. DaVinci Resolve will not run.
-- **Plymouth has never rendered** and is now suspected of hanging the boot
-  before the network comes up. On an unattended machine that means physical
-  access to recover, so it must not be the default boot entry. See
+- **Audio: fixed.** `power_save=0 power_save_controller=N` plus davidjo's
+  `snd_hda_macbookpro` driver via DKMS. Both are required. Verified by the
+  codec reporting `CS8409/CS42L83`. See [Audio](Audio).
+- **GPU OpenCL: working.** rusticl exposes the Radeon Pro 580 (polaris10) with
+  28 compute units and OpenCL 3.1, and Resolve reports `Detected 1 GPUs` /
+  `Matches: OpenCL`. Done entirely with per-process environment variables - no
+  global linker configuration. See [Troubleshooting](Troubleshooting).
+- **Plymouth has never rendered, and its initramfs stalled a boot for 2 h 15 m.**
+  Measured, not assumed: the initramfs that omits plymouth boots in ~70 s; the
+  one bundling 216 Plymouth files hung. It has been deleted, backup kept. See
   [Getting started](Getting-started).
+- **The 5K panel needs a patched `amdgpu` carried inside `initrd-stackC`** - it
+  is *not* stock, contrary to earlier documentation here. Do not install a
+  second patched `amdgpu.ko` into `/lib/modules`.
+- **Cold-boot display fault, unresolved.** The panel sometimes fails to
+  initialise at 5120x2880; one boot took over two hours with no network, which
+  on an unattended machine means physical access. Root cause is traced to an
+  insufficient AUX-wake retry budget; the fix is not applied. See
+  [The seam](The-seam).
 - **The hidden Intel iGPU and P3 colour are unaudited.** See [iGPU and colour](iGPU-and-colour).
 - **The 5K panel sometimes fails to initialise on boot** and shows a
   full-brightness error for hours. A power cycle fixes it. This is separate

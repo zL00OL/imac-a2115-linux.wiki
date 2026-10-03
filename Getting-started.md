@@ -104,9 +104,27 @@ A boot can stall **inside the initramfs**, before the network comes up. When
 that happens there is no IP address, no Tailscale presence, and no way in —
 recovery needs physical access.
 
-Suspected trigger: the Plymouth entry (`5k-stackc-plymouth.conf`), which uses
-`initrd-stackC-ply` with `rd.plymouth=1`. Plymouth has never once rendered on
-this panel. On 2026-10-03 a reboot through that entry never returned.
+**Measured cause.** The two initramfs differ in their dracut arguments:
+
+| Initramfs | Arguments | Plymouth files | Boot |
+|---|---|---|---|
+| `initrd-stackC` | `--omit 'plymouth resume'` | 1 | **~60–70 s** |
+| `initrd-stackC-ply` | `--add 'plymouth' --omit 'resume'` | 216 | **2 h 15 m** |
+
+The one that omits plymouth boots in about a minute. The one bundling 216
+Plymouth files stalled for over two hours. `initrd-stackC-ply` and its entry
+`5k-stackc-plymouth.conf` have been **deleted**; the 70 MB also freed an ESP
+that was blocking all updates.
+
+Backup: `/var/cache/imac-boot-backup/`.
+
+### A separate display fault
+
+Independently, the 5K panel sometimes fails to initialise on a cold boot and the
+machine gets no network address while it retries. **Treat a long dark screen
+after power-on as normal, not a hang** — leave it alone. Forcing a power cycle
+is what risks losing access. Root cause and the unapplied fix are in
+[The seam](The-seam).
 
 Separately, and predating any Plymouth work, **the 5K panel sometimes fails to
 initialise on boot** and shows a full-brightness error message for hours. A

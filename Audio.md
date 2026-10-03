@@ -1,8 +1,7 @@
 # Audio
 
-**Status: root cause found. Fix prepared, not yet verified.**
-
-Rear pair works, front pair silent. No mixer setting changes it.
+**Status: FIXED and verified 2026-10-03.** Both of the causes below are real and
+both had to be applied.
 
 > Two earlier diagnoses in this wiki were wrong — first a missing limiter, then
 > kernel module ordering. Both were reached **before** searching the driver
@@ -86,8 +85,51 @@ So davidjo's driver may never have been under test here at all.
 sudo ~/bin/imac-audio-fix --dry-run
 sudo ~/bin/imac-audio-fix
 sudo ~/bin/imac-audio-fix --check
-sudo ~/bin/imac-audio-fix --undo
 ```
+
+Verified markers after reboot:
+
+```
+Primary patch_cs8409 NOT FOUND trying APPLE
+Codec: Cirrus Logic CS8409/CS42L83
+```
+
+## Two traps that cost hours
+
+**DKMS.** Upstream `dkms.conf` already needs
+`BUILT_MODULE_LOCATION[0]="build/hda/codecs/cirrus"`. A "failed" build whose log
+shows `exit code: 0` means DKMS built the module but could not find it, and
+installed nothing.
+
+**This machine cannot reach `cdn.kernel.org` or `github.com`.** davidjo's
+installer downloads the kernel tarball and hung here for many minutes; clone the
+driver on another machine and copy it in. The installer now copies `sound/hda`
+from a preserved source directory instead of downloading.
+
+## Unresolved: only tweeters
+
+After the above, playback is audible but **tweeters only** - 2 of 4 channels,
+with a loud hiss on some tests. That is [issue #211](https://github.com/davidjo/snd_hda_macbookpro/issues/211):
+the middle TDM slots are corrupted. The fix is to offer
+`SNDRV_PCM_FMTBIT_S24_3LE`, which the playback path omits.
+
+**Adding the flag is not enough.** PipeWire always negotiates `s32le` and ignored
+it; restricting the mask to `S24_3LE` only made PipeWire unable to open the
+device at all (`Input/output error`).
+
+## If audio goes completely silent
+
+Check for a stale WirePlumber state before blaming the driver - a muted sink and
+a sticky profile produced total silence once:
+
+```bash
+systemctl --user stop wireplumber pipewire pipewire-pulse
+mv ~/.local/state/wireplumber ~/.local/state/wp.bak
+systemctl --user start pipewire pipewire-pulse wireplumber
+```
+
+**Warning:** DKMS archived the in-tree codec, so there is no stock fallback.
+If the registration is removed, no codec loads at all.
 
 ## If it is still silent after rebooting
 

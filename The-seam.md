@@ -162,3 +162,76 @@ if you are on a different one.
 
 > ### Never install `amdgpu-stackC-async.ko`
 > See [Hardware facts](Hardware-facts).
+---
+
+## Correction: the 5K panel does **not** use a stock `amdgpu`
+
+This wiki previously stated that seamless 5K came from the stock driver plus
+`amdgpu.tiled_stitch=1`. That is wrong, and the evidence is unambiguous:
+
+```
+loaded /sys/module/amdgpu/srcversion              : 6BE242C1C62DD79046F2E9A
+on-disk .../amdgpu.ko.zst srcversion              : 4FA5DDFCFF3DDAE9F5FE22E
+```
+
+The loaded module matches **none** of the three files in that directory, and
+`rpm -V kernel-default` reports the package intact. The patched module is
+**embedded in the initramfs**:
+
+```
+$ lsinitrd /boot/efi/opensuse-slowroll/7.2.2-1-default/initrd-stackC | grep amdgpu/amdgpu
+amdgpu/amdgpu.ko.zst
+```
+
+which is why everything under `/lib/modules` looks stock. The running driver
+emits messages found nowhere in the on-disk copies or the 7.2.7 source:
+
+```
+APPLE5K: link-health build=post-commit-recovery checks=8 recoveries=2
+TILED_STITCH: synthesized root EDID for eDP-1 from source vendor=06
+TILED_STITCH: exposed only stitched mode 5120x2880 on eDP-1 (tile 2x2)
+```
+
+Confirm which module is live:
+
+```bash
+cat /sys/module/amdgpu/srcversion
+modinfo -F srcversion amdgpu
+dmesg | grep -m3 -E 'APPLE5K|TILED_STITCH'
+```
+
+**`initrd-stackC` is not optional — it carries the display patch.** Rebuilding it
+from a stock kernel leaves the machine with a 4K panel and, historically, an
+unreachable boot. Do **not** install a second patched `amdgpu.ko` into
+`/lib/modules`; the initramfs copy is already the one in use.
+
+## Known fault: panel fails to initialise on cold boot
+
+The display intermittently fails to come up at 5120x2880, most reliably on a
+cold boot and less often on a warm reboot. One boot took **2 hours 15 minutes**,
+during which the machine had no IP address and could not be reached remotely.
+
+The initramfs patch logs an 8-pass `link-health` retry loop; on the bad boot the
+tiled-stitch sequence did not complete until `dmesg` timestamp 8109 s.
+
+### Root cause
+
+[`ahmadtv/omarchy-imac18-3` issue 7](https://github.com/ahmadtv/omarchy-imac18-3/issues/7)
+traces this on an iMac18,3 to an **insufficient AUX-wake timing budget**: the
+number of retry attempts before giving up on AUX wake is too low, so link
+training gives up before the panel finishes waking. Their fix raises the attempt
+counts, not the timeouts, validated on two machines.
+
+Current values in this system's 7.2.7 source:
+
+| File | Setting | Value |
+|---|---|---|
+| `link_dpms.c:80` | `LINK_TRAINING_ATTEMPTS` | 4 |
+| `link_detection.c:68` | `LINK_TRAINING_MAX_VERIFY_RETRY` | 2 |
+
+**Status: identified, not applied.** Applying it means patching whichever source
+tree produced the `initrd-stackC` amdgpu, which is not on this machine — the
+build tree under `/var/cache/5kbuild` was removed after it was confirmed
+unnecessary for the audio driver, and it did contain the built module.
+
+Until it is fixed, leave a long dark screen alone.
