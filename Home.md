@@ -77,6 +77,14 @@ with hand-tuned hardware support. Most of what is here is portable; see
 **[Runbook: recovering the machine and applying the audio fix](Runbook-recovery-and-audio-fix)** —
 physical recovery from a hung boot, then the audio fix, then verification.
 
+## Pages
+
+- [The seam](The-seam) — the seamless 5K display
+- [Hardware facts](Hardware-facts)
+- [Audio](Audio)
+- [Greeter and wallet](Greeter-and-wallet) — login screen 200% + KWallet prompt
+- [Troubleshooting](Troubleshooting)
+
 ## Known gaps
 
 Stated plainly rather than left to be discovered:

@@ -212,20 +212,14 @@ Radeon Pro 580 (polaris10).
 
 `reference/resolve-200` in the repository carries this variable.
 
+## Login screen (SDDM greeter) renders at 100%
+
+See **[Greeter and wallet](Greeter-and-wallet)**. In short: the working config
+is `/etc/sddm.conf.d/hidpi.conf`, `GreeterEnvironment` needs **commas** not
+semicolons, and `EnableHiDPI` goes in `[Wayland]`/`[X11]` rather than `[Theme]`.
+
 ## KWallet asks for a password right after login
 
-Usually **not a PAM problem**. `pam_kwallet6` shipping `pam_kwallet5.so` is
-expected packaging, not a version mismatch.
-
-KWallet prompts at login when an application that needs a stored password
-**autostarts** — it is asking to unlock the wallet for that app. Find the
-culprit rather than editing PAM:
-
-```bash
-# what autostarts?
-ls ~/.config/autostart/ 2>/dev/null
-systemctl --user list-units --type=service | grep -iE "akonadi|kwallet|mail"
-```
-
-Akonadi mail components are a common cause: they start on login and immediately
-want a stored mail password.
+The fix is simply to **empty the wallet password** — nothing to unlock, no
+prompt. Details and the separate `/etc/pam.d/sddm` missing-file issue are in
+**[Greeter and wallet](Greeter-and-wallet)**.
