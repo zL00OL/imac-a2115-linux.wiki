@@ -223,3 +223,23 @@ semicolons, and `EnableHiDPI` goes in `[Wayland]`/`[X11]` rather than `[Theme]`.
 The fix is simply to **empty the wallet password** — nothing to unlock, no
 prompt. Details and the separate `/etc/pam.d/sddm` missing-file issue are in
 **[Greeter and wallet](Greeter-and-wallet)**.
+
+## A kernel update left me with one tile and no speakers
+
+Expected. A new kernel arrives with no CS8409 DKMS module (because
+`dkms.service` ships disabled) and no patched `amdgpu` (which lives only in the
+initramfs on the ESP). See **[Kernel updates](Kernel-updates)**.
+
+## Bluetooth headphones drop out, or devices never appear
+
+The iMac19,1 Bluetooth is `hci_uart` + `btbcm`, not `btusb`, and the chip does
+not bond — which is the real cause of both symptoms. Set
+`ClassicBondedOnly=false` under `[Policy]` in `/etc/bluetooth/main.conf` and set
+`USBAutosuspend=0`, which defaults to 2 seconds here. Helps, but does not restore
+bonding; a USB dongle is the reliable fix.
+
+## Sleeping does nothing, or Sleep is missing from the power menu
+
+The sleep targets are masked, or `sleep.conf` is misconfigured. All three should
+be `static`, not `masked`. Note `HandleLidSwitch*` belongs in `logind.conf`,
+**not** `sleep.conf` — in `sleep.conf` it is silently ignored.

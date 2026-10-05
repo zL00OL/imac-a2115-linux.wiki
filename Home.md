@@ -83,6 +83,7 @@ physical recovery from a hung boot, then the audio fix, then verification.
 - [Hardware facts](Hardware-facts)
 - [Audio](Audio)
 - [Greeter and wallet](Greeter-and-wallet) — login screen 200% + KWallet prompt
+- [Kernel updates](Kernel-updates) — **read before `zypper up`**
 - [Troubleshooting](Troubleshooting)
 
 ## Known gaps
